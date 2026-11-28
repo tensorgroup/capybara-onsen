@@ -1,0 +1,27 @@
+[
+  {
+    "name": "Second opinion",
+    "match": "my-seat.sh",
+    "model": "my-model",
+    "kind": "seat",
+    "fruit": "cherry"
+  },
+  {
+    "name": "Night shift",
+    "match": "night-shift.sh",
+    "model": "another-model",
+    "kind": "seat",
+    "fruit": "grapes",
+    "runtime": "codex",
+    "home": "~/.codex"
+  },
+  {
+    "name": "Fresh eyes",
+    "match": "my-review.sh",
+    "model": "my-review-model",
+    "kind": "review",
+    "runtime": "claude",
+    "home": "~/.claude",
+    "window": 200000
+  }
+]

@@ -1,0 +1,53 @@
+{
+  "name": "capybara-onsen",
+  "version": "0.1.0",
+  "description": "A pane beside the chat that shows your Claude Code agents as capybaras soaking in a hot spring: context, cost, rate limits, a timeline and a history of runs.",
+  "author": {
+    "name": "Tensor Group"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/tensorgroup/capybara-onsen",
+  "keywords": [
+    "pane",
+    "agents",
+    "subagents",
+    "usage",
+    "context"
+  ],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "theme": {
+      "type": "string",
+      "title": "Theme",
+      "description": "How the scene is drawn: onsen (capybaras in a hot spring) or orchard (fruit on a tree).",
+      "default": "onsen",
+      "options": [
+        "onsen",
+        "orchard"
+      ]
+    },
+    "pictures": {
+      "type": "string",
+      "title": "Pictures",
+      "description": "auto: draw sprites where the terminal shows pictures (Ghostty, kitty, iTerm2); on: always try; off: text and emoji only.",
+      "default": "auto",
+      "options": [
+        "auto",
+        "on",
+        "off"
+      ]
+    },
+    "seatsPath": {
+      "type": "string",
+      "title": "Seats file",
+      "description": "Path of the seats file (JSON). Each entry shows a Bash command as a seat while it runs.",
+      "default": "~/.config/capybara-onsen/seats.json"
+    },
+    "bwPath": {
+      "type": "string",
+      "title": "Balancewheel command",
+      "description": "The bw command to read seat runs from (bw live --json). Leave as bw to use PATH.",
+      "default": "bw"
+    }
+  }
+}

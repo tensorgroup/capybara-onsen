@@ -1,0 +1,14 @@
+{
+  "name": "capybara-onsen",
+  "description": "Capybara Onsen: a Claude Code pane that shows your agents as capybaras in a hot spring, or as fruit on a tree.",
+  "owner": {
+    "name": "Tensor Group"
+  },
+  "plugins": [
+    {
+      "name": "capybara-onsen",
+      "source": "./",
+      "description": "A pane beside the chat that shows your Claude Code agents as capybaras soaking in a hot spring, or as fruit on a tree."
+    }
+  ]
+}
