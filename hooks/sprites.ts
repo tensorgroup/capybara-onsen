@@ -319,7 +319,7 @@ const addHat = (p: Pen, hat: Hat, hatColor: string | undefined, ripe: Ripe): voi
     const dome = (x: number, y: number) => inEllipse(24.2, 11.2, 6, 4.6)(x, y) && y < 11.6
     const band = (x: number, y: number) => dome(x, y) && y > 9.8
     p.fill(inCurve([19.6, 9.6], [15.6, 8.6], [16.4, 2.8], 1.5, 0.5), c(HORN))
-    p.fill(inCurve([28.8, 9.2], [32.2, 7.6], [30.2, 2.4], 1.5, 0.5), c(HORN))
+    p.fill(inCurve([28.6, 9.2], [31, 7.6], [29.2, 2.6], 1.5, 0.5), c(HORN))
     p.fill(dome, fam)
     p.fill((x, y) => dome(x, y) && !dome(x - 1.4, y - 1.4), light)
     p.fill(band, dark)
@@ -598,26 +598,26 @@ export const capyIcon = (hat: Hat, hatColor: string | undefined, ripe: Ripe = 3,
       p.fill(inBlock(8, 4.4, 5.6, 1.7, 4), fam)
       p.fill((x, y) => inBlock(8, 4.4, 5.6, 1.7, 4)(x, y) && y < 3.6, light)
     } else if (hat === 'blossom') {
-      top.fill(inEllipse(4.6, 4.4, 2, 1), fam)
-      top.fill(inEllipse(11.6, 4.2, 1.8, 1), fam)
-      flower(top, 8, 3.2, 3.4, c(PETAL), c(HEART))
+      top.fill(inEllipse(4.4, 5, 2, 1), fam)
+      top.fill(inEllipse(11.6, 4.8, 1.8, 1), fam)
+      flower(top, 8, 4.2, 3.1, c(PETAL), c(HEART))
     } else if (hat === 'ruff') {
-      const ruff = (x: number, y: number) => y > 12.4 && inEllipse(8, 13.6, 7.6, 2.6 + 0.5 * Math.cos(x * 2.6))(x, y)
+      const ruff = (x: number, y: number) => y > 12.4 && inEllipse(8, 13.6, 6.6, 2.6 + 0.5 * Math.cos(x * 2.6))(x, y)
       top.fill(ruff, mixRgb(fam, [255, 255, 255], 0.62))
       top.fill((x, y) => ruff(x, y) && Math.floor(x / 1.4) % 2 === 1, mixRgb(fam, [255, 255, 255], 0.2))
-      top.fill(inCurve([12.8, 5.4], [14, 2.6], [15.2, 0.4], 1.1, 0.5), fam)
+      top.fill(inCurve([12.4, 5.4], [13.4, 3], [13.8, 1.4], 1.1, 0.5), fam)
     } else if (hat === 'helmet') {
       const dome = (x: number, y: number) => inEllipse(8, 6, 5.4, 4.8)(x, y) && y < 6.2
-      top.fill(inCurve([3.4, 4.6], [0.8, 4], [1.2, 0.4], 1.2, 0.5), c(HORN))
-      top.fill(inCurve([12.6, 4.6], [15.2, 4], [14.8, 0.4], 1.2, 0.5), c(HORN))
+      top.fill(inCurve([3.6, 4.8], [1.4, 4.2], [2, 1.4], 1.2, 0.5), c(HORN))
+      top.fill(inCurve([12.4, 4.8], [14.6, 4.2], [14, 1.4], 1.2, 0.5), c(HORN))
       top.fill(dome, fam)
       top.fill((x, y) => dome(x, y) && y > 4.8, dark)
       top.fill((x, y) => dome(x, y) && y < 2.6, light)
     } else if (hat === 'wizard') {
-      const cone = (x: number, y: number) => y >= 0 && y < 4.8 && Math.abs(x - 8) <= 0.3 + y * 0.95
+      const cone = (x: number, y: number) => y >= 1 && y < 5.4 && Math.abs(x - 8) <= 0.3 + (y - 1) * 0.72
       top.fill(cone, fam)
-      top.fill(inBlock(8, 5, 6.6, 0.9, 3), mixRgb(fam, [0, 0, 0], 0.12))
-      top.dot(8, 2.6, c(GOLD))
+      top.fill(inBlock(8, 5.4, 5.2, 0.8, 3), mixRgb(fam, [0, 0, 0], 0.12))
+      top.dot(8, 3.4, c(GOLD))
     }
     if (hat !== 'yuzu' && hat !== 'towel' && hat !== 'none') {
       outline(top.im, LINE)
