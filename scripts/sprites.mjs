@@ -5,22 +5,31 @@
 //   node --import ./scripts/lib/load.mjs scripts/sprites.mjs --icon          (.claude-plugin/icon.png)
 import { writeFileSync } from 'node:fs'
 
-import { FAMILY_COLOR, FRUITS } from '../hooks/model.ts'
-import { capySprite, fruitSprite, steamSprite, blossomSprite, blank, stamp, ORCHARD_FRUITS } from '../hooks/sprites.ts'
+import { FAMILIES, FAMILY_COLOR, FAMILY_HAT, FRUITS } from '../hooks/model.ts'
+import { capyIcon, capySprite, fruitSprite, steamSprite, blossomSprite, blank, stamp, ORCHARD_FRUITS } from '../hooks/sprites.ts'
 import { encodePng } from './lib/png.mjs'
 
 const base = { facing: 1, isBlinking: false, stroke: 0, isSoaking: true, size: 2, ripe: 3 }
+const families = [...FAMILIES, 'other']
+const hatOf = f => ({ hat: FAMILY_HAT[f], hatColor: FAMILY_COLOR[f] })
 const looks = [
   ['main, yuzu', { ...base, hat: 'yuzu' }],
   ['main, blinks, faces left', { ...base, hat: 'yuzu', facing: -1, isBlinking: true, stroke: 1 }],
-  ['subagent, towel (Sonnet)', { ...base, hat: 'towel', hatColor: FAMILY_COLOR.sonnet, stroke: 1 }],
-  ['review seat, glasses', { ...base, hat: 'glasses' }],
-  ['on the bench', { ...base, hat: 'towel', hatColor: FAMILY_COLOR.opus, isSoaking: false }],
-  ...[0, 1, 2, 3].map(size => [`size ${size}`, { ...base, hat: 'towel', hatColor: FAMILY_COLOR.haiku, size }]),
-  ...[0, 2, 4].map(ripe => [`ripe ${ripe}`, { ...base, hat: 'towel', hatColor: FAMILY_COLOR.fable, ripe }]),
+  ...families.flatMap(f => [0, 1, 2, 3].map(size => [`${f}, size ${size}`, { ...base, ...hatOf(f), size }])),
+  ...families.map(f => [`${f}, on the bench, faces left`, { ...base, ...hatOf(f), isSoaking: false, facing: -1, size: 0 }]),
+  ['review seat, glasses', { ...base, hat: 'none', hasGlasses: true }],
+  ...FAMILIES.map(f => [`review seat (${f}), glasses`, { ...base, ...hatOf(f), hasGlasses: true, size: 0 }]),
+  ...[0, 2, 4].map(ripe => [`fable, ripe ${ripe}`, { ...base, ...hatOf('fable'), ripe }]),
+]
+const icons = [
+  ['icon: main', capyIcon('yuzu', undefined)],
+  ...families.map(f => [`icon: ${f}`, capyIcon(FAMILY_HAT[f], FAMILY_COLOR[f])]),
+  ['icon: review seat', capyIcon('none', undefined, 3, true)],
+  ...FAMILIES.map(f => [`icon: review seat (${f})`, capyIcon(FAMILY_HAT[f], FAMILY_COLOR[f], 3, true)]),
 ]
 const sprites = [
   ...looks.map(([name, look]) => [name, capySprite(look)]),
+  ...icons,
   ...FRUITS.map(f => [`fruit: ${f}`, fruitSprite(f, true)]),
   ...ORCHARD_FRUITS.map(f => [`orchard: ${f}`, fruitSprite(f, false, 2, 3)]),
   ...[0, 1, 2, 3].map(size => [`plum size ${size}`, fruitSprite('plum', false, size, 3)]),

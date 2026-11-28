@@ -1,7 +1,7 @@
 // Labels, colors and short formats. Pure: no `$`, so scripts can load it too.
 
 import type { Family, Fruit, Kind } from '../types'
-import type { Ripe, Size } from './sprites'
+import type { Hat, Ripe, Size } from './sprites'
 
 /** Least to most powerful, as the key lists them. */
 export const FAMILIES: Family[] = ['haiku', 'sonnet', 'opus', 'fable']
@@ -14,13 +14,33 @@ const FAMILY_NAME: Record<Family, string> = {
   other: 'Other',
 }
 
-/** Towel colors, one per family; other families get a neutral linen. */
+/** Headwear colors, one per family; other families get a neutral linen towel. */
 export const FAMILY_COLOR: Record<Family, string> = {
   haiku: '#7fd6a4',
   sonnet: '#6fa8ff',
   opus: '#c39af0',
   fable: '#ff8fb8',
   other: '#d9d2c3',
+}
+
+/** Each family's headwear, after its name: short spring poems, Shakespeare, grand opera, fairy tales. */
+export const FAMILY_HAT: Record<Family, Hat> = {
+  haiku: 'blossom',
+  sonnet: 'ruff',
+  opus: 'helmet',
+  fable: 'wizard',
+  other: 'towel',
+}
+
+/**
+ * What a capybara wears: the main agent a yuzu; a subagent its family's headwear; a review
+ * seat reading glasses, and its family's headwear too when the family is known.
+ */
+export const headOf = (kind: Kind, model: string): { hat: Hat; hasGlasses: boolean; hatColor: string } => {
+  const f = familyOf(model)
+  if (kind === 'main') return { hat: 'yuzu', hasGlasses: false, hatColor: YUZU }
+  if (kind === 'review') return { hat: f === 'other' ? 'none' : FAMILY_HAT[f], hasGlasses: true, hatColor: FAMILY_COLOR[f] }
+  return { hat: FAMILY_HAT[f], hasGlasses: false, hatColor: FAMILY_COLOR[f] }
 }
 
 export const familyOf = (model: string): Family => {

@@ -5,7 +5,7 @@
 import type { History, Kind, Pool, Run, SeatConfig, Swimmer, Theme } from '../types'
 import { contextChart, timeline } from './charts'
 import {
-  ageText, clip, colorFor, durText, FAMILIES, FAMILY_COLOR, familyName, familyOf, FRUIT_EMOJI, fruitFor, hasVersion,
+  ageText, clip, colorFor, durText, FAMILIES, FAMILY_COLOR, familyName, familyOf, FRUIT_EMOJI, fruitFor, hasVersion, headOf,
   limitName, modelLabel, ORCHARD_EMOJI, orchardFruit, padEnd, padStart, pctColor, pctText, ripeStep, tokText, usdText,
   versionOf, widthOf,
 } from './model'
@@ -60,8 +60,9 @@ const iconOf = (w: Who, theme: Theme, pics: boolean, ripe: Ripe = 3): Item[] => 
     return pics ? [picOf(fruitSprite(kind, false, 1, ripe), `f${kind}${ripe}`, emoji)] : [{ t: emoji }]
   }
   if (pics) {
-    const hat = w.kind === 'main' ? 'yuzu' : w.kind === 'review' ? 'glasses' : 'towel'
-    return [picOf(capyIcon(hat, color, ripe), `c${hat}${color}${ripe}`, hat === 'yuzu' ? '🍋' : '  ')]
+    const { hat, hasGlasses, hatColor } = headOf(w.kind, w.model)
+    const c = hat === 'towel' ? w.color ?? hatColor : hatColor
+    return [picOf(capyIcon(hat, c, ripe, hasGlasses), `c${hat}${c}${ripe}${hasGlasses ? 1 : 0}`, hat === 'yuzu' ? '🍋' : '  ')]
   }
   if (w.kind === 'main') return [{ t: '🍋' }]
   if (w.kind === 'review') return [{ t: '◎ ', fg: color }]

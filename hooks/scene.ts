@@ -8,10 +8,10 @@
 // cached by what it holds.
 
 import type { Pool, Swimmer } from '../types'
-import { FAMILY_COLOR, FRUIT_EMOJI, familyOf, fruitFor, hash, ripeStep, sizeStep, widthOf } from './model'
+import { FRUIT_EMOJI, fruitFor, hash, headOf, ripeStep, sizeStep, widthOf } from './model'
 import { type Geom, geom, wispStrength } from './pool'
 import {
-  CELL_H, CELL_W, type Hat, type Img, blank, blend, capySprite, fruitSprite, rgb, stamp, steamSprite, toBase64, WATER,
+  CELL_H, CELL_W, type Img, blank, blend, capySprite, fruitSprite, rgb, stamp, steamSprite, toBase64, WATER,
 } from './sprites'
 
 /** A run of text in one style. */
@@ -217,18 +217,12 @@ const ROCK = ['#7b8290', '#5e6572']
 const GROUND = '#252b36'
 const STEAM_FG = ['#3f6f78', '#7da4ad', '#b4ccd2', '#dbe7ea']
 
-/** The look of a swimmer: which hat, which color, which way, blinking or not. */
-const hatOf = (s: Swimmer): Hat => (s.kind === 'main' ? 'yuzu' : s.kind === 'review' ? 'glasses' : 'towel')
-
 /** A capybara in text: two rows of four columns. */
 export const capyText = (s: Pick<Swimmer, 'kind' | 'model' | 'facing'>): [string, string] => {
   const top = s.kind === 'main' ? ' 🍋 ' : s.kind === 'review' ? '    ' : ' ▂▂ '
   const body = s.kind === 'review' ? (s.facing === 1 ? '▟█⌐▙' : '▟▙⌐█') : s.facing === 1 ? '▟██▙' : '▟██▙'
   return [top, body]
 }
-
-/** A seat's or a family's hat color. */
-export const towelColor = (model: string): string => FAMILY_COLOR[familyOf(model)]
 
 const isFruit = (s: Swimmer): boolean => s.kind === 'seat'
 
@@ -264,9 +258,12 @@ const onsenScene = (pool: Pool, cols: number, rows: number, pics: boolean, now: 
       else grid.text(Math.round(s.y), Math.round(s.x), FRUIT_EMOJI[fruit])
       continue
     }
+    const head = headOf(s.kind, s.model)
     const look = {
-      hat: hatOf(s),
-      hatColor: s.color ?? towelColor(s.model),
+      hat: head.hat,
+      hasGlasses: head.hasGlasses,
+      // A seat's own color dyes only the plain towel; family headwear keeps the family color.
+      hatColor: head.hat === 'towel' ? s.color ?? head.hatColor : head.hatColor,
       facing: s.facing,
       isBlinking: s.phase === 'swim' && pool.tick >= s.blinkAt && pool.tick < s.blinkAt + 2,
       stroke,
@@ -275,7 +272,7 @@ const onsenScene = (pool: Pool, cols: number, rows: number, pics: boolean, now: 
       ripe,
     }
     if (pics) {
-      const key = `c${look.hat}${look.hatColor}${look.facing}${look.isBlinking ? 1 : 0}${look.stroke}${isSoaking ? 1 : 0}${size}${ripe}`
+      const key = `c${look.hat}${look.hatColor}${look.hasGlasses ? 1 : 0}${look.facing}${look.isBlinking ? 1 : 0}${look.stroke}${isSoaking ? 1 : 0}${size}${ripe}`
       sprites.push({ img: capySprite(look), key, x, y, alt: look.hat === 'yuzu' ? '🍋' : 'capy' })
     } else {
       const [top, body] = capyText(s)

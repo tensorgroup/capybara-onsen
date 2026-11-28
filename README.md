@@ -46,11 +46,18 @@ made up.
   is the estimate that `/cost` shows, not a bill.
 - **The scene.** Each agent of the session is a runner in the scene:
   - The main agent is a capybara with a yuzu on its head (in the orchard: a golden apple).
-  - A subagent is a capybara with a folded towel on its head. The towel color shows the
-    model family: Haiku, Sonnet, Opus, Fable. Other families get a neutral color. In the
-    orchard, each family is a fruit: Haiku a cherry, Sonnet a plum, Opus a pomegranate,
-    Fable a peach, other families a pear.
+  - A subagent is a capybara that wears the headwear of its model family, in the family
+    color:
+    - Haiku: a sprig of cherry blossom (a haiku is a short spring poem).
+    - Sonnet: a ruff collar and a quill behind the ear (Shakespeare's sonnets).
+    - Opus: a horned opera helmet (an opus is a grand work).
+    - Fable: a pointed wizard hat with stars (fables and fairy tales).
+    - Other families: a folded onsen towel in a neutral color.
+
+    In the orchard, each family is a fruit: Haiku a cherry, Sonnet a plum, Opus a
+    pomegranate, Fable a peach, other families a pear.
   - A review seat (`"kind": "review"` in the seats file) is a capybara with reading glasses.
+    When its model is of a known family, it also wears that family's headwear.
   - Another seat (a command-line tool of another vendor) is a floating fruit. Each seat has
     its own fruit: yuzu, cherry, grapes, blueberries, orange, strawberry or peach.
 - **Size, speed and color.** These rules apply in both themes:

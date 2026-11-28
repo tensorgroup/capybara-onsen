@@ -162,12 +162,19 @@ const pen = (w: number, h: number, s: number): Pen => {
 
 // --------------------------------------------------------------- capybara
 
-export type Hat = 'yuzu' | 'towel' | 'glasses' | 'none'
+/**
+ * What a capybara wears on its head. The main agent wears a yuzu; a subagent wears its
+ * family's headwear: Haiku a sprig of cherry blossom, Sonnet a ruff and a quill, Opus a
+ * horned helmet, Fable a wizard hat; other families a folded towel.
+ */
+export type Hat = 'yuzu' | 'blossom' | 'ruff' | 'helmet' | 'wizard' | 'towel' | 'none'
 
 export type CapyLook = {
   hat: Hat
-  /** The towel's color (a family color). */
+  /** The headwear's color (a family color). */
   hatColor?: string
+  /** Reading glasses: a review seat. */
+  hasGlasses?: boolean
   /** 1 faces right, -1 left. */
   facing: 1 | -1
   isBlinking: boolean
@@ -216,36 +223,133 @@ const capyBody = (look: CapyLook): Img => {
   }
   p.dot(30, 15, EYE)
   p.fill((x, y) => x > 28.8 && x < 31 && y > 20 && y < 21, LINE)
-  addHat(p, look)
+  // The yuzu and the towel carry their own rim. The other headwear goes on a layer of its
+  // own with an outline, so it reads on the fur.
+  if (look.hat === 'yuzu' || look.hat === 'towel') addHat(p, look.hat, look.hatColor, look.ripe)
+  else if (look.hat !== 'none') {
+    const top = pen(CAPY_W, CAPY_H, p.s)
+    addHat(top, look.hat, look.hatColor, look.ripe)
+    outline(top.im, LINE)
+    stamp(p.im, top.im, 0, 0)
+  }
+  if (look.hasGlasses) addGlasses(p)
   return p.im
 }
 
-const addHat = (p: Pen, look: CapyLook): void => {
-  if (look.hat === 'yuzu') {
+type Pt = [number, number]
+
+/** Inside a stroke along a curve from `a` to `c` (bent toward `b`), `r0` thick at `a`, `r1` at `c`. */
+const inCurve = (a: Pt, b: Pt, c: Pt, r0: number, r1: number) => {
+  const pts: Array<[number, number, number]> = []
+  for (let k = 0; k <= 20; k++) {
+    const t = k / 20
+    const u = 1 - t
+    pts.push([u * u * a[0] + 2 * u * t * b[0] + t * t * c[0], u * u * a[1] + 2 * u * t * b[1] + t * t * c[1], r0 + (r1 - r0) * t])
+  }
+  return (x: number, y: number) => pts.some(([px, py, r]) => (x - px) ** 2 + (y - py) ** 2 <= r * r)
+}
+
+/** A five-petal blossom, `r` across from its heart to a petal's tip. */
+const flower = (p: Pen, cx: number, cy: number, r: number, petal: RGB, heart: RGB): void => {
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2 - Math.PI / 2
+    p.fill(inEllipse(cx + Math.cos(a) * r * 0.55, cy + Math.sin(a) * r * 0.55, r * 0.5, r * 0.5), petal)
+  }
+  p.dot(cx - 0.5, cy - 0.5, heart)
+}
+
+/** A small four-point star. */
+const star = (p: Pen, x: number, y: number, c: RGB): void => {
+  p.dot(x, y, c)
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) p.dot(x + dx, y + dy, c, 0.75)
+}
+
+const PETAL = '#f9c9d8'
+const PETAL_DEEP = '#e98aa8'
+const HEART = '#f5c33d'
+const TWIG = '#6b4a2a'
+const HORN = '#f1e4c4'
+const GOLD = '#ffd75e'
+
+/** The headwear in profile, the capybara facing right. */
+const addHat = (p: Pen, hat: Hat, hatColor: string | undefined, ripe: Ripe): void => {
+  const c = (hex: string) => ripen(rgb(hex), ripe)
+  const fam = c(hatColor ?? '#d9d2c3')
+  const light = mixRgb(fam, [255, 255, 255], 0.45)
+  const dark = mixRgb(fam, [0, 0, 0], 0.35)
+  if (hat === 'yuzu') {
     const ball = inEllipse(23, 7.2, 4.4, 4)
     p.fill(inEllipse(23, 7.2, 5.3, 4.9), rgb('#8a5a12'), 0.9)
-    p.fill(ball, ripen(rgb('#f5d33d'), Math.max(2, look.ripe) as Ripe))
+    p.fill(ball, ripen(rgb('#f5d33d'), Math.max(2, ripe) as Ripe))
     p.fill((x, y) => ball(x, y) && y > 9, rgb('#d9a520'))
     p.fill((x, y) => ball(x, y) && !ball(x - 1.5, y - 1.5), rgb('#fff0a0'))
     p.dot(23, 3, rgb('#5a7a2a'))
     p.fill(inEllipse(25.3, 2.6, 2, 1), rgb('#62b04a'))
-  } else if (look.hat === 'towel') {
-    const c = ripen(rgb(look.hatColor ?? '#d9d2c3'), look.ripe)
-    const light = mixRgb(c, [255, 255, 255], 0.45)
-    const dark = mixRgb(c, [0, 0, 0], 0.35)
+  } else if (hat === 'towel') {
     const towel = inBlock(23.5, 8.6, 5.6, 2.6, 4)
     p.fill((x, y) => inBlock(23.5, 8.6, 6.6, 3.6, 4)(x, y) && y < 11, dark, 0.9)
-    p.fill(towel, c)
+    p.fill(towel, fam)
     p.fill((x, y) => towel(x, y) && y < 7.6, light)
     p.fill((x, y) => towel(x, y) && y > 8.4 && y < 9.6, dark)
-  } else if (look.hat === 'glasses') {
-    const frame = rgb('#2b2d38')
-    const lens = inEllipse(26.2, 14.8, 2.9, 2.6)
-    const inner = inEllipse(26.2, 14.8, 1.9, 1.6)
-    p.fill((x, y) => lens(x, y) && !inner(x, y), frame)
-    p.fill(inner, rgb('#e8f4ff'), 0.28)
-    p.fill((x, y) => x > 20 && x < 24 && y > 13 && y < 14.2, frame)
+  } else if (hat === 'blossom') {
+    // A twig across the crown, leaves in the family color, two blossoms and a bud.
+    p.fill(inCurve([18.5, 11], [23, 8.6], [28.5, 9.6], 0.75, 0.6), c(TWIG))
+    p.fill(inEllipse(19.4, 8.8, 2.2, 1.2), fam)
+    p.fill((x, y) => inEllipse(19.4, 8.8, 2.2, 1.2)(x, y) && y > 9, dark)
+    p.fill(inEllipse(27.6, 8, 1.8, 1.1), fam)
+    flower(p, 23, 6.8, 3.2, c(PETAL), c(HEART))
+    flower(p, 26.4, 5.6, 2.4, c(PETAL), c(HEART))
+    p.fill(inEllipse(21, 4.2, 1.1, 1.3), c(PETAL_DEEP))
+  } else if (hat === 'ruff') {
+    // A pleated collar between the head and the body, and a quill behind the ear.
+    const ruff = (x: number, y: number) => {
+      const rx = 3 + 0.7 * Math.cos(y * 2.4)
+      return ((x - 18.2) / rx) ** 2 + ((y - 17.4) / 4.8) ** 2 <= 1
+    }
+    const pale = mixRgb(fam, [255, 255, 255], 0.7)
+    p.fill(ruff, pale)
+    p.fill((x, y) => ruff(x, y) && Math.floor(y / 1.3) % 2 === 1, mixRgb(fam, [255, 255, 255], 0.2))
+    p.fill((x, y) => ruff(x, y) && !ruff(x + 1.2, y), dark, 0.6)
+    const quill = inCurve([20.6, 10], [17.4, 7.6], [14.6, 3.6], 1.6, 0.6)
+    p.fill(quill, fam)
+    p.fill((x, y) => quill(x, y) && !quill(x + 1, y), light)
+    for (let t = 0; t <= 1; t += 0.1) p.dot(22.4 - t * 1.8, 11.6 - t * 1.6, rgb('#3a3550'))
+  } else if (hat === 'helmet') {
+    // A round helmet in the family color with a darker band, and two ivory horns.
+    const dome = (x: number, y: number) => inEllipse(24.2, 11.2, 6, 4.6)(x, y) && y < 11.6
+    const band = (x: number, y: number) => dome(x, y) && y > 9.8
+    p.fill(inCurve([19.6, 9.6], [15.6, 8.6], [16.4, 2.8], 1.5, 0.5), c(HORN))
+    p.fill(inCurve([28.8, 9.2], [32.2, 7.6], [30.2, 2.4], 1.5, 0.5), c(HORN))
+    p.fill(dome, fam)
+    p.fill((x, y) => dome(x, y) && !dome(x - 1.4, y - 1.4), light)
+    p.fill(band, dark)
+    for (const x of [20.6, 24.2, 27.8]) p.dot(x, 10.2, light)
+  } else if (hat === 'wizard') {
+    // A tall pointed hat, leaning back, with a brim and two gold stars.
+    const cone = (x: number, y: number) => {
+      if (y < 0.6 || y > 10) return false
+      const t = (y - 0.6) / 9.4
+      const mid = 19.6 + (24 - 19.6) * t
+      const half = 0.4 + 4.6 * t
+      return Math.abs(x - mid) <= half
+    }
+    p.fill(cone, fam)
+    p.fill((x, y) => cone(x, y) && !cone(x - 1.4, y), light)
+    p.fill((x, y) => cone(x, y) && y > 8.4, mixRgb(fam, [0, 0, 0], 0.18))
+    p.fill(inBlock(24.2, 10.4, 7, 1.2, 3), mixRgb(fam, [0, 0, 0], 0.12))
+    star(p, 23.4, 5.8, c(GOLD))
+    star(p, 20.6, 2.8, c(GOLD))
   }
+}
+
+/** Reading glasses over the eye, the arm back to the ear. */
+const addGlasses = (p: Pen): void => {
+  const frame = rgb('#2b2d38')
+  const lens = inEllipse(26.2, 14.8, 2.9, 2.6)
+  const inner = inEllipse(26.2, 14.8, 1.9, 1.6)
+  p.fill((x, y) => lens(x, y) && !inner(x, y), frame)
+  p.fill(inner, rgb('#e8f4ff'), 0.28)
+  p.fill((x, y) => x > 20 && x < 24 && y > 13 && y < 14.2, frame)
 }
 
 /** Water over the lower body, and a pale ripple at the waterline. */
@@ -271,7 +375,7 @@ const soak = (im: Img, look: CapyLook): void => {
 }
 
 const capyKey = (l: CapyLook): string =>
-  `capy:${l.hat}:${l.hatColor ?? ''}:${l.facing}:${l.isBlinking}:${l.stroke}:${l.isSoaking}:${l.size}:${l.ripe}`
+  `capy:${l.hat}:${l.hatColor ?? ''}:${l.hasGlasses ? 1 : 0}:${l.facing}:${l.isBlinking}:${l.stroke}:${l.isSoaking}:${l.size}:${l.ripe}`
 
 /** A capybara, cached by its look: 32 x 32 design pixels times its scale. */
 export const capySprite = (look: CapyLook): Img =>
@@ -462,34 +566,67 @@ export const toBase64 = (a: Uint8Array): string => {
 
 // ------------------------------------------------------------------ icons
 
-/** A capybara's face from the front, with its hat: the key's and the lists' icon. 16 x 16. */
-export const capyIcon = (hat: Hat, hatColor: string | undefined, ripe: Ripe = 3): Img =>
-  cached(`icon:${hat}:${hatColor ?? ''}:${ripe}`, () => {
+/** A capybara's face from the front, with its headwear: the key's and the lists' icon. 16 x 16. */
+export const capyIcon = (hat: Hat, hatColor: string | undefined, ripe: Ripe = 3, hasGlasses = false): Img =>
+  cached(`icon:${hat}:${hatColor ?? ''}:${ripe}:${hasGlasses ? 1 : 0}`, () => {
     const p = pen(16, 16, 1)
+    const c = (hex: string) => ripen(rgb(hex), ripe)
     const fur = ripen(FUR, ripe)
-    const head = inBlock(8, 10.2, 6.2, 5, 2.4)
-    p.fill(inEllipse(3.4, 5.8, 1.7, 1.6), ripen(FUR_DARK, ripe))
-    p.fill(inEllipse(12.6, 5.8, 1.7, 1.6), ripen(FUR_DARK, ripe))
+    // A ruff takes the room under the chin, so that face sits a little higher.
+    const dy = hat === 'ruff' ? -1.4 : 0
+    const head = inBlock(8, 10.2 + dy, 6.2, 5, 2.4)
+    p.fill(inEllipse(3.4, 5.8 + dy, 1.7, 1.6), ripen(FUR_DARK, ripe))
+    p.fill(inEllipse(12.6, 5.8 + dy, 1.7, 1.6), ripen(FUR_DARK, ripe))
     p.fill(head, fur)
     p.fill((x, y) => head(x, y) && !head(x, y - 1.6), ripen(FUR_LIGHT, ripe))
-    p.fill(inEllipse(8, 12.4, 3.6, 2.3), SNOUT)
+    p.fill(inEllipse(8, 12.4 + dy, 3.6, 2.3), SNOUT)
     outline(p.im, LINE)
-    p.dot(5, 9, EYE)
-    p.dot(10, 9, EYE)
-    p.dot(7, 11, EYE)
-    p.dot(9, 11, EYE)
+    const ey = Math.round(9 + dy)
+    p.dot(5, ey, EYE)
+    p.dot(10, ey, EYE)
+    p.dot(7, ey + 2, EYE)
+    p.dot(9, ey + 2, EYE)
+    const fam = c(hatColor ?? '#d9d2c3')
+    const light = mixRgb(fam, [255, 255, 255], 0.45)
+    const dark = mixRgb(fam, [0, 0, 0], 0.35)
+    const top = pen(16, 16, 1)
     if (hat === 'yuzu') {
       p.fill(inEllipse(8, 3, 3, 2.6), rgb('#f5d33d'))
       p.fill((x, y) => inEllipse(8, 3, 3, 2.6)(x, y) && y > 4, rgb('#d9a520'))
       p.dot(9, 0, rgb('#62b04a'))
     } else if (hat === 'towel') {
-      const c = ripen(rgb(hatColor ?? '#d9d2c3'), ripe)
-      p.fill(inBlock(8, 4.4, 5.6, 1.7, 4), c)
-      p.fill((x, y) => inBlock(8, 4.4, 5.6, 1.7, 4)(x, y) && y < 3.6, mixRgb(c, [255, 255, 255], 0.45))
-    } else if (hat === 'glasses') {
+      p.fill(inBlock(8, 4.4, 5.6, 1.7, 4), fam)
+      p.fill((x, y) => inBlock(8, 4.4, 5.6, 1.7, 4)(x, y) && y < 3.6, light)
+    } else if (hat === 'blossom') {
+      top.fill(inEllipse(4.6, 4.4, 2, 1), fam)
+      top.fill(inEllipse(11.6, 4.2, 1.8, 1), fam)
+      flower(top, 8, 3.2, 3.4, c(PETAL), c(HEART))
+    } else if (hat === 'ruff') {
+      const ruff = (x: number, y: number) => y > 12.4 && inEllipse(8, 13.6, 7.6, 2.6 + 0.5 * Math.cos(x * 2.6))(x, y)
+      top.fill(ruff, mixRgb(fam, [255, 255, 255], 0.62))
+      top.fill((x, y) => ruff(x, y) && Math.floor(x / 1.4) % 2 === 1, mixRgb(fam, [255, 255, 255], 0.2))
+      top.fill(inCurve([12.8, 5.4], [14, 2.6], [15.2, 0.4], 1.1, 0.5), fam)
+    } else if (hat === 'helmet') {
+      const dome = (x: number, y: number) => inEllipse(8, 6, 5.4, 4.8)(x, y) && y < 6.2
+      top.fill(inCurve([3.4, 4.6], [0.8, 4], [1.2, 0.4], 1.2, 0.5), c(HORN))
+      top.fill(inCurve([12.6, 4.6], [15.2, 4], [14.8, 0.4], 1.2, 0.5), c(HORN))
+      top.fill(dome, fam)
+      top.fill((x, y) => dome(x, y) && y > 4.8, dark)
+      top.fill((x, y) => dome(x, y) && y < 2.6, light)
+    } else if (hat === 'wizard') {
+      const cone = (x: number, y: number) => y >= 0 && y < 4.8 && Math.abs(x - 8) <= 0.3 + y * 0.95
+      top.fill(cone, fam)
+      top.fill(inBlock(8, 5, 6.6, 0.9, 3), mixRgb(fam, [0, 0, 0], 0.12))
+      top.dot(8, 2.6, c(GOLD))
+    }
+    if (hat !== 'yuzu' && hat !== 'towel' && hat !== 'none') {
+      outline(top.im, LINE)
+      stamp(p.im, top.im, 0, 0)
+    }
+    if (hasGlasses) {
       const frame = rgb('#2b2d38')
-      for (const cx of [5.5, 10.5]) p.fill((x, y) => { const d = Math.hypot(x - cx, y - 9.5); return d > 1.4 && d < 2.4 }, frame)
-      p.fill((x, y) => x > 7 && x < 9 && y > 9 && y < 10, frame)
+      for (const cx of [5.5, 10.5]) p.fill((x, y) => { const d = Math.hypot(x - cx, y - (9.5 + dy)); return d > 1.4 && d < 2.4 }, frame)
+      p.fill((x, y) => x > 7 && x < 9 && y > 9 + dy && y < 10 + dy, frame)
     }
     return p.im
   })
