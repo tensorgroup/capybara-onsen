@@ -1,6 +1,6 @@
 {
   "name": "capybara-onsen",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A pane beside the chat that shows your Claude Code agents as capybaras soaking in a hot spring: context, cost, rate limits, a timeline and a history of runs.",
   "author": {
     "name": "Tensor Group"
@@ -8,6 +8,7 @@
   "license": "MIT",
   "homepage": "https://github.com/tensorgroup/capybara-onsen",
   "keywords": [
+    "agent-visualizer",
     "pane",
     "agents",
     "subagents",
@@ -48,6 +49,18 @@
       "title": "Balancewheel command",
       "description": "The bw command to read seat runs from (bw live --json). Leave as bw to use PATH.",
       "default": "bw"
+    },
+    "agentVisualizerAutoOpen": {
+      "type": "boolean",
+      "title": "Open at session start",
+      "description": "Open the pane at the start of each session. Only one agent visualizer should open at start: /onsen auto on sets this and turns it off in the others (this row alone does not).",
+      "default": true
+    },
+    "agentVisualizerClaimed": {
+      "type": "boolean",
+      "title": "Agent visualizer claimed",
+      "description": "Set by the plugin at its first session after an install, when it turns auto-open off in the other agent visualizers. Hidden from /config.",
+      "default": false
     }
   }
 }

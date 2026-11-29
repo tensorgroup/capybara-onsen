@@ -143,6 +143,21 @@ export type SeatConfig = {
   window?: number
 }
 
+/** What an agent visualizer writes when it opens its view (hooks/agent-visualizer.ts). */
+export type Announce = { title: string; command: string; openedAt: number; isAuto: boolean }
+
+/** The pane's last open: when, whether by itself, and whether it is still on its way. */
+export type View = { isAuto: boolean; openedAt: number; isOpening: boolean; isYielded: boolean }
+
+/** The session's start-up record (hooks/agent-visualizer.ts `Startup`). */
+export type Startup = {
+  phase: 'none' | 'claiming' | 'settling' | 'done'
+  at: number
+  off: string[]
+  claimers: string[]
+  open: boolean
+}
+
 declare module 'claude-code' {
   interface PluginState {
     'capybara-onsen': {
@@ -152,6 +167,10 @@ declare module 'claude-code' {
       seats: Shaped<SeatConfig[]>
       /** The theme chosen with `/onsen theme`; empty: the plugin option's. */
       theme: Shaped<Theme | ''>
+      agentVisualizer: Shaped<Announce>
+      view: Shaped<View>
+      startup: Shaped<Startup>
+      agentVisualizerClaim: Shaped<{ at: number }>
     }
   }
 }

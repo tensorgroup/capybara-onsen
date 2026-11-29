@@ -12,7 +12,8 @@ Type these two lines at the prompt of a Claude Code session in a terminal:
 /plugin install capybara-onsen@capybara-onsen
 ```
 
-Then restart Claude Code. Type `/onsen` to open the pane.
+Then restart Claude Code. The pane opens by itself at the start of each session. Type `/onsen`
+to open it by hand, and `/onsen auto off` to stop it from opening by itself.
 
 From a shell, the same install is:
 
@@ -38,6 +39,71 @@ made up.
 | `/onsen demo` | Turns demo mode on or off. Demo mode shows made-up agents, seats, history and costs. Use it for screenshots. |
 | `/onsen theme onsen` | Draws the hot spring. |
 | `/onsen theme orchard` | Draws the fruit tree. |
+| `/onsen auto off` | The pane no longer opens by itself. It opens only when you type `/onsen`. |
+| `/onsen auto on` | From the next session, the pane opens at the start, and the other agent visualizers do not. |
+
+The auto-open setting is the `/config` row "Open at session start" (`agentVisualizerAutoOpen`).
+It stays for later sessions.
+
+## One agent visualizer at a time
+
+Capybara Onsen is an *agent visualizer*: a plugin that shows the agents of the session. If you
+install more than one, they show the same agents, so only one opens at the start of a session:
+
+- **Install.** The first session after an install turns auto-open off in the other agent
+  visualizers, and a toast names them. `/onsen auto off` stops the onsen from opening at
+  start; to have another one open at start again, use its own `auto on`. An update from a
+  version before 0.2.0 claims once too. If two installs claim in the same session, the one
+  whose name sorts first opens at start.
+- **Safety.** If another agent visualizer opens while the onsen is open, the onsen closes and a
+  toast says why. `/onsen` opens it again, and the other one closes.
+- **`/config`.** Turning "Open at session start" on in `/config` does not turn the others off.
+  `/onsen auto on` does.
+
+### The agent visualizer protocol
+
+Any plugin can join. No plugin names another; each keeps its own copy of
+[`hooks/agent-visualizer.ts`](hooks/agent-visualizer.ts), which has the code for the rules
+below. A plugin is an agent visualizer when it has all of these:
+
+1. The keyword `agent-visualizer` in `plugin.json` `keywords`.
+2. The `userConfig` field `agentVisualizerAutoOpen`: a boolean, default `true`. True means
+   "open the view at the start of each session".
+3. The `userConfig` field `agentVisualizerClaimed`: a boolean, default `false`. A
+   `config.describe` hook hides it from `/config`. An uninstall clears both fields.
+4. Two state keys of its own:
+   - `agentVisualizer`, shape `agent-visualizer-1`, value `{ title, command, openedAt, isAuto }`.
+     The plugin writes it each time its view opens and the engine places the view.
+   - `agentVisualizerClaim`, shape `agent-visualizer-claim-1`, value `{ at }`. The plugin
+     writes it when it claims.
+5. Two `state.set` hooks with the matchers `{ key: 'agentVisualizer' }` and
+   `{ key: 'agentVisualizerClaim' }`. A matcher that names the key alone hears every plugin's
+   write of that key; a `{ plugin: '*' }` matcher does not.
+
+What the plugin does:
+
+- **At the start of an interactive session** (not in `claude -p`), from a timer, because the
+  `/config` rows come a moment after `session.start`. The steps go through one start-up record
+  in the plugin's own `$.state`, and each step is a compare-and-set (`ifVersion`). Writing a
+  plugin's own `/config` row reloads it, and the old copy and the new copy can both run, so
+  only one of them may win each step.
+  1. A claimed install reads its own `agentVisualizerAutoOpen` row and decides.
+  2. An install with `agentVisualizerClaimed` false claims: it writes `agentVisualizerClaim`,
+     sets every other `*.agentVisualizerAutoOpen` row that is true to false, and writes its own
+     `agentVisualizerClaimed` last.
+  3. A moment later (1 s) it settles. If some row still opens at start, the rows stand. If none
+     does, the claimer whose name sorts first among the claimers it heard turns itself on.
+     Then it shows a toast that names the plugins it turned off.
+  4. The record keeps the decision, and one copy alone opens the view.
+  5. Once the start-up is over, a reload in the same session neither runs it again nor opens
+     the view.
+- **`/<command> auto on|off`**: it sets its own row. `on` sets the others to false first. The
+  own row comes last because writing it reloads the plugin.
+- **When another plugin writes `agentVisualizer`**: if the other `openedAt` is later than its
+  own (at the same moment: if the other plugin's name sorts first) and its view is open, it
+  closes the view, stops work it does only for the view, and shows a toast. It reads "open"
+  from `$.ui.panes()`, which the person's own close and a reload keep right. An announce that
+  comes while its own open is still on its way closes the view once the open lands.
 
 ## What the pane shows
 
@@ -113,6 +179,7 @@ Claude Code asks for these options when you install the plugin. To change them l
 | `pictures` | `auto` | `auto`, `on` or `off`. See Pictures and text. |
 | `seatsPath` | `~/.config/capybara-onsen/seats.json` | The path of the seats file. |
 | `bwPath` | `bw` | The Balancewheel command. Keep `bw` to find it on your PATH. |
+| `agentVisualizerAutoOpen` | `true` | Opens the pane at the start of each session. `/onsen auto on` also turns it off in the other agent visualizers. See One agent visualizer at a time. |
 
 ### The seats file
 

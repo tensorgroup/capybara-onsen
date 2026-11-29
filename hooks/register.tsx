@@ -5,7 +5,12 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { History, Live, SeatConfig, Theme } from '../types'
+import type { Announce, History, View, Live, SeatConfig, Theme } from '../types'
+import {
+  AUTO_FIELD, autoCommand, CLAIM_FIELD, EMPTY_STARTUP, hideClaimRow, isStartedUp, noteClaimer, otherAnnounce,
+  otherClaimer, startUp, stepAsideText, takeOpen, yieldsTo,
+} from './agent-visualizer'
+import type { StartupStore } from './agent-visualizer'
 import { DEMO_SEATS, demoHistory, demoLive } from './demo'
 import {
   addSample, agentLive, applyBw, emptyHistory, endRun, isPartsDue, isSampleDue, markBackground, openBashSeat,
@@ -21,6 +26,8 @@ import { paneTree } from './view'
 
 const PANE = 'capybara-onsen'
 const TITLE = 'Capybara Onsen'
+const SELF = 'capybara-onsen'
+const COMMAND = 'onsen'
 
 // Change a tag when that value's fields change: a stored value with another tag reads as new.
 const pool = atom({ plugin: 'capybara-onsen', key: 'pool' } as const, emptyPool(1), { shape: 'pool-1' })
@@ -28,6 +35,39 @@ const history = atom({ plugin: 'capybara-onsen', key: 'history' } as const, empt
 const demo = atom({ plugin: 'capybara-onsen', key: 'demo' } as const, false, { shape: 'demo-1' })
 const seatsAtom = atom({ plugin: 'capybara-onsen', key: 'seats' } as const, [] as SeatConfig[], { shape: 'seats-1' })
 const themeAtom = atom({ plugin: 'capybara-onsen', key: 'theme' } as const, '' as Theme | '', { shape: 'theme-1' })
+// What this plugin writes when the pane opens, so another agent visualizer steps aside
+// (hooks/agent-visualizer.ts).
+const announce = atom(
+  { plugin: 'capybara-onsen', key: 'agentVisualizer' } as const,
+  { title: TITLE, command: COMMAND, openedAt: 0, isAuto: false } as Announce,
+  { shape: 'agent-visualizer-1' },
+)
+// The last open: when, whether by itself, and whether it is still on its way (an announce
+// that lands then marks it `isYielded`, and the open closes the pane when it lands). In
+// $.state, not S: a change to this plugin's /config rows reloads the module.
+const viewAtom = atom(
+  { plugin: 'capybara-onsen', key: 'view' } as const,
+  { isAuto: false, openedAt: 0, isOpening: false, isYielded: false } as View,
+  { shape: 'view-2' },
+)
+
+const STARTUP = { plugin: 'capybara-onsen', key: 'startup' } as const
+const CLAIM_NOTE = { plugin: 'capybara-onsen', key: 'agentVisualizerClaim' } as const
+
+/** The session's start-up record (hooks/agent-visualizer.ts), compare-and-set only. */
+function storeFor($: EngineInterface): StartupStore {
+  return {
+    read: async () => {
+      const { value, version } = await $.state.get(STARTUP)
+      return { value: value?.shape === 'startup-1' ? value.value : EMPTY_STARTUP, version }
+    },
+    write: async (value, ifVersion) =>
+      (await $.state.set(STARTUP, { shape: 'startup-1', value }, { ifVersion })).isSet,
+    noteClaim: async at => {
+      await $.state.set(CLAIM_NOTE, { shape: 'agent-visualizer-claim-1', value: { at } })
+    },
+  }
+}
 
 const DEFAULT_SEATS = '~/.config/capybara-onsen/seats.json'
 const SLOW_EVERY = 12 // a pane nobody draws moves once a second, not twelve times
@@ -226,6 +266,69 @@ async function seeToolResults($: EngineInterface, content: readonly unknown[]): 
   }
 }
 
+/** The engine's record: whether the pane is open now. It outlives a reload. */
+async function isPaneUp($: EngineInterface): Promise<boolean> {
+  try {
+    return (await $.ui.panes()).some(p => p.id === PANE)
+  } catch {
+    return false
+  }
+}
+
+function toast($: EngineInterface, text: string): void {
+  try {
+    $.ui.toast(text, { timeoutMs: 10000 })
+  } catch (error) {
+    $.ui.log(String(error), { to: 'debug' })
+  }
+}
+
+/** Close the pane. False when the close was refused: the pane stays as it was. */
+async function closePane($: EngineInterface): Promise<boolean> {
+  try {
+    await $.ui.close({ id: PANE })
+  } catch (error) {
+    $.ui.log(String(error), { to: 'debug' })
+  }
+  return !(await isPaneUp($))
+}
+
+/** Open the pane and tell the other agent visualizers, so they step aside. */
+async function openPane($: EngineInterface, isAuto: boolean): Promise<void> {
+  let openedAt = 0
+  try {
+    openedAt = await $.clock.now()
+  } catch (error) {
+    $.ui.log(String(error), { to: 'debug' })
+  }
+  await update($, viewAtom, () => ({ isAuto, openedAt, isOpening: true, isYielded: false }))
+  let isPlaced = false
+  try {
+    isPlaced = (await $.ui.open({ id: PANE, title: TITLE })).isPlaced
+  } catch (error) {
+    $.ui.log(String(error), { to: 'debug' })
+  }
+  const after = await read($, viewAtom)
+  await update($, viewAtom, v => ({ ...v, isOpening: false, isYielded: false }))
+  // A later announce came while the pane was on its way: it wins, so close at once.
+  if (after.isYielded) {
+    await closePane($)
+    return
+  }
+  // A pane the engine did not place shows nothing: it must not close the other one.
+  if (!isPlaced) return
+  try {
+    await update($, announce, () => ({ title: TITLE, command: COMMAND, openedAt, isAuto }))
+  } catch (error) {
+    $.ui.log(String(error), { to: 'debug' })
+  }
+}
+
+/** Opens the pane when the start-up decided so; one copy alone gets the go. */
+async function openIfDecided($: EngineInterface): Promise<void> {
+  if ((await takeOpen(storeFor($))) && !(await isPaneUp($))) await openPane($, true)
+}
+
 async function startClock($: EngineInterface): Promise<void> {
   if (S.isStarted) return
   S.isStarted = true
@@ -269,9 +372,9 @@ export const register: Register = (on, options) => {
       S.picsAuto = false
     }
     await $.command.register({
-      name: 'onsen',
+      name: COMMAND,
       description: 'Open the Capybara Onsen pane: your agents as capybaras in a hot spring',
-      argumentHint: '[demo | theme onsen|orchard]',
+      argumentHint: '[demo | theme onsen|orchard | auto on|off]',
     })
     try {
       await loadSeats($)
@@ -279,6 +382,53 @@ export const register: Register = (on, options) => {
       // no seats file: nothing to match
     }
     await startClock($)
+    // A `claude -p` run (a review seat, a script) has no one to show a pane to: it claims
+    // nothing and opens nothing.
+    if (!e.isInteractive) return next(e)
+    const store = storeFor($)
+    // A reload (a /config row of this plugin changed, an update) runs session.start again.
+    // Once the start-up is over, only an open it decided and nobody did yet is left.
+    if (await isStartedUp(store)) {
+      void openIfDecided($).catch(error => $.ui.log(`capybara-onsen open: ${String(error)}`, { to: 'debug' }))
+      return next(e)
+    }
+    // The /config rows the start-up reads come in a moment after session.start, so it runs
+    // from a timer, not here.
+    $.clock.after(0, () => {
+      void (async () => {
+        await startUp($, SELF, TITLE, COMMAND, options[CLAIM_FIELD] === true, options[AUTO_FIELD] !== false, store)
+        await openIfDecided($)
+      })().catch(error => $.ui.log(`capybara-onsen start-up: ${String(error)}`, { to: 'debug' }))
+    })
+    return next(e)
+  })
+
+  // The claim row is bookkeeping: keep it out of /config.
+  on('config.describe', { key: `${SELF}.${CLAIM_FIELD}` }, (_, e) => hideClaimRow(e))
+
+  // Another agent visualizer opened its view: this pane closes when the other is later. The
+  // matcher names the key alone, so the engine passes every plugin's write of it.
+  on('state.set', { key: 'agentVisualizer' } as never, async ($: EngineInterface, e: any, next: any) => {
+    try {
+      const other = otherAnnounce(e, SELF)
+      if (other === null) return next(e)
+      const v = await read($, viewAtom)
+      if (!yieldsTo(other, SELF, v.openedAt)) return next(e)
+      if (v.isOpening) {
+        await update($, viewAtom, w => ({ ...w, isYielded: true }))
+      } else if ((await isPaneUp($)) && (await closePane($))) {
+        toast($, stepAsideText(TITLE, COMMAND, other, v.isAuto))
+      }
+    } catch (error) {
+      $.ui.log(`capybara-onsen step-aside: ${String(error)}`, { to: 'debug' })
+    }
+    return next(e)
+  })
+
+  // Another agent visualizer claimed in this session: the settle step needs its name.
+  on('state.set', { key: 'agentVisualizerClaim' } as never, async ($: EngineInterface, e: any, next: any) => {
+    const claimer = otherClaimer(e, SELF)
+    if (claimer !== null) await noteClaimer(storeFor($), claimer).catch(() => undefined)
     return next(e)
   })
 
@@ -293,8 +443,10 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  on('command.run', { command: 'onsen' }, async ($, e) => {
+  on('command.run', { command: COMMAND }, async ($, e) => {
     const [word, arg] = e.args.trim().split(/\s+/)
+    const answer = await autoCommand($, SELF, TITLE, COMMAND, word, arg)
+    if (answer !== null) return { text: answer }
     if (word === 'demo') {
       const isOn = !(await read($, demo))
       const now = await $.clock.now()
@@ -302,16 +454,16 @@ export const register: Register = (on, options) => {
       // Swap the runners at once, so no tick draws a real runner into the demo scene.
       S.latest = isOn ? demoLive(now) : []
       await update($, pool, p => emptyPool(p.seed))
-      await $.ui.open({ id: PANE, title: TITLE })
+      await openPane($, false)
       return { text: isOn ? 'Demo mode is on: made-up agents, seats and costs. /onsen demo turns it off.' : 'Demo mode is off.' }
     }
     if (word === 'theme') {
       if (!arg || !(THEMES as string[]).includes(arg)) return { text: `Themes: ${THEMES.join(', ')}. Example: /onsen theme orchard` }
       await update($, themeAtom, () => arg as Theme)
-      await $.ui.open({ id: PANE, title: TITLE })
+      await openPane($, false)
       return { text: `Theme: ${arg}.` }
     }
-    await $.ui.open({ id: PANE, title: TITLE })
+    await openPane($, false)
     return { text: 'The onsen is open.' }
   })
 
