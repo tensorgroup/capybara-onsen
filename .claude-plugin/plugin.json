@@ -1,6 +1,6 @@
 {
   "name": "capybara-onsen",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A pane beside the chat that shows your Claude Code agents as capybaras soaking in a hot spring: context, cost, rate limits, a timeline and a history of runs.",
   "author": {
     "name": "Tensor Group"

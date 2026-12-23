@@ -4,7 +4,7 @@
 import type { Fruit, SeatConfig } from '../types'
 import { FRUITS } from './model'
 
-const RUNTIMES = ['codex', 'claude', 'pi', 'kimi'] as const
+const RUNTIMES = ['codex', 'claude', 'pi'] as const
 
 /** How much of a Bash command a `match` is looked for in. */
 export const MATCH_BYTES = 4096

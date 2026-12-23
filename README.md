@@ -204,7 +204,7 @@ is a JSON list:
 | `kind` | no | `seat` (a floating fruit, the default) or `review` (a capybara with glasses). |
 | `fruit` | no | `yuzu`, `cherry`, `grapes`, `blueberries`, `orange`, `strawberry` or `peach`. If you do not give a fruit, the plugin selects one from the name. |
 | `color` | no | A color such as `#e5414e`, for the lists and charts. |
-| `runtime` | no | `codex`, `claude`, `pi` or `kimi`: the tool whose session files tell the context of the seat. |
+| `runtime` | no | `codex`, `claude` or `pi`: the tool whose session files tell the context of the seat. |
 | `home` | no | The folder of that tool's session files. The plugin reads session files only when an entry gives both `runtime` and `home`. |
 | `window` | no | The context window of the seat model in tokens, when the session files do not tell it. |
 
@@ -235,7 +235,6 @@ A seat run starts when the model makes a Bash call that matches. A seat run ends
   - Codex CLI: the `token_count` events.
   - Claude Code transcripts: the usage of each message, with each message id counted once.
   - pi sessions: `usage`, with `cost.total`.
-  - Kimi Code: `token_counting.measured`, found through its `session_index.jsonl`.
 
 ## Privacy
 

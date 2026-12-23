@@ -184,41 +184,6 @@ async function pi($: EngineInterface, home: string, runId: string, start: number
   return ctx === null ? null : { ctx, window: null, usd: usd > 0 ? usd : null }
 }
 
-/** Kimi Code: `<home>/session_index.jsonl` names each session folder; `token_counting.measured`. */
-async function kimi($: EngineInterface, home: string, runId: string, start: number): Promise<SeatUsage | null> {
-  let candidates: string[] = []
-  try {
-    candidates = (await lines($, `${home}/session_index.jsonl`, 64 * 1024))
-      .map(l => get(parse(l), 'sessionDir'))
-      .filter((d): d is string => typeof d === 'string')
-      .reverse()
-      .slice(0, 20)
-      .map(d => `${d}/agents/main/wire.jsonl`)
-  } catch {
-    return null
-  }
-  // A folder's mtime reads 0 from $.fs.list, so the index (newest last) says which is new.
-  let path = fileOf.get(runId) ?? null
-  if (!path) {
-    const taken = new Set(fileOf.values())
-    for (const p of candidates) {
-      if (taken.has(p)) continue
-      try {
-        if ((await $.fs.stat(p)).mtimeMs >= start - 5000) { path = p; fileOf.set(runId, p); break }
-      } catch {
-        // not there yet
-      }
-    }
-  }
-  if (!path) return null
-  let ctx: number | null = null
-  for (const l of await lines($, path)) {
-    const o = parse(l)
-    if (get(o, 'type') === 'token_counting.measured') ctx = num(get(o, 'tokens')) || ctx
-  }
-  return ctx === null ? null : { ctx, window: null, usd: null }
-}
-
 /**
  * Live usage of a seat run, from its CLI's own files, for a seats-file entry that names a
  * `runtime` and a `home`; null otherwise or where the files tell nothing.
@@ -229,8 +194,7 @@ export async function seatUsage($: EngineInterface, seat: SeatConfig, runId: str
   try {
     const u = seat.runtime === 'codex' ? await codex($, dir, runId, start, cwd)
       : seat.runtime === 'claude' ? await claude($, dir, runId, start, cwd)
-      : seat.runtime === 'pi' ? await pi($, dir, runId, start, cwd)
-      : await kimi($, dir, runId, start)
+      : await pi($, dir, runId, start, cwd)
     return u && seat.window && !u.window ? { ...u, window: seat.window } : u
   } catch {
     return null

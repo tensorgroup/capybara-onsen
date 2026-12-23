@@ -135,8 +135,8 @@ export type SeatConfig = {
   kind: 'seat' | 'review'
   fruit?: Fruit
   color?: string
-  /** The seat CLI whose session files tell its context: `codex`, `claude`, `pi`, `kimi`. */
-  runtime?: 'codex' | 'claude' | 'pi' | 'kimi'
+  /** The seat CLI whose session files tell its context: `codex`, `claude`, `pi`. */
+  runtime?: 'codex' | 'claude' | 'pi'
   /** That CLI's home folder (where its session files are). */
   home?: string
   /** The seat model's context window in tokens, when the files do not say. */
